@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Mario Math Adventure: Kingdom of Combinations</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:#12082b;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}
+.px{font-family:'Press Start 2P',monospace;color:#ffd54f;text-shadow:3px 3px #e53935;line-height:1.5;margin:6px 0}
+#hud{position:fixed;top:6px;left:6px;right:6px;display:none;gap:6px;flex-wrap:wrap;font-size:13px;z-index:5;pointer-events:none}
+#hud b{background:#000a;border:2px solid #fff;padding:3px 8px;border-radius:6px}
+.hb{pointer-events:auto;font-size:18px;background:#000a;border:2px solid #fff;border-radius:6px;color:#fff;padding:2px 8px}
+.xb{display:inline-block;width:46px;height:8px;background:#555;margin-left:5px;vertical-align:middle}.xb u{display:block;height:100%;background:#4cf}
+#M{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#000b;z-index:20;padding:10px}
+#M.full{background:linear-gradient(#2b5cff,#7e3ff2 60%,#12082b)}
+.card{background:#1b1240;border:4px solid #ffd54f;border-radius:10px;box-shadow:0 6px 0 #000a;padding:16px;max-width:580px;width:100%;max-height:94vh;overflow:auto;text-align:center;touch-action:pan-y}
+.b{font:700 16px system-ui;display:block;width:100%;margin:8px 0;padding:11px;border:0;border-bottom:4px solid #0007;border-radius:8px;background:#43a047;color:#fff;cursor:pointer}
+.b.o{background:#fb8c00}.b.r{background:#e53935}.b.u{background:#1e88e5}.b:disabled{opacity:.55}
+.b.opt{background:#3a2d8a;text-align:left}.b.opt:disabled{opacity:1}.b.ok{background:#2e7d32!important}.b.bad{background:#c62828!important}
+.q{font-size:17px;line-height:1.45;text-align:left}#fb{text-align:left;margin-top:8px;line-height:1.5}
+small{opacity:.85;font-weight:400}
+details{text-align:left;margin:6px 0;background:#ffffff14;padding:8px 10px;border-radius:6px;line-height:1.5}summary{font-weight:700;color:#ffd54f;cursor:pointer}
+#toast{position:fixed;top:48px;left:50%;transform:translateX(-50%);background:#000d;border:2px solid #ffd54f;padding:6px 12px;border-radius:8px;display:none;z-index:6;font-weight:700;text-align:center}
+#ctl{position:fixed;bottom:0;left:0;right:0;height:160px;display:none;z-index:4;pointer-events:none}
+@media(pointer:coarse){#ctl.on{display:block}}
+#joy{position:absolute;left:18px;bottom:18px;width:130px;height:130px;border-radius:50%;background:#fff3;border:3px solid #fff8;pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:#fffd}
+#jb{position:absolute;right:22px;bottom:26px;width:100px;height:100px;border-radius:50%;background:#e53935cc;border:4px solid #fff8;font:700 18px system-ui;color:#fff;pointer-events:auto;touch-action:none}
+#rot{display:none;position:fixed;top:0;left:0;right:0;background:#e53935;text-align:center;padding:4px;font-size:12px;z-index:30}
+@media(orientation:portrait) and (max-width:700px){#rot{display:block}}
+</style></head><body>
+<div id="game"></div><div id="rot">↻ Putar HP ke mode landscape agar lebih nyaman</div>
+<div id="hud"></div><div id="toast"></div><div id="M"></div>
+<div id="ctl"><div id="joy"><div id="knob"></div></div><button id="jb">LOMPAT</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),TS=32,GY=12,KEY='mma_kombinasi_v1';
+const DEF=()=>({xp:0,coin:0,score:0,u:1,done:{},mute:0});
+let S=(()=>{try{return Object.assign(DEF(),JSON.parse(localStorage.getItem(KEY)))}catch(e){return DEF()}})();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},lvl=()=>1+Math.floor(S.xp/100);
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+let G=null,Q=null,AC=null,qs={};const T={l:0,r:0,j:0,run:0},K={};
+const LV=[["Padang Rumput Faktorial","Pengertian & faktorial",0],["Hutan Rumus Kombinasi","Rumus C(n,r)",1],["Lembah Permutasi","Permutasi vs kombinasi",1],["Gerbang Kastil","Soal cerita & penerapan",2],["Kastil Raja Faktorial","BOSS BATTLE!",2]];
+const TH=[{sky:0x6ec6ff,g:0xffffff},{sky:0x7fc8a9,g:0xc5e1a5},{sky:0x4a3a7a,g:0x9fa8da}];
+// Bank soal: [tingkat, cerita?, soal, [jawaban benar, salah, salah, salah], pembahasan]
+const bank=[
+[1,0,"Nilai dari 5! adalah ...",["120","60","24","720"],"5! = 5×4×3×2×1 = 120."],
+[1,0,"Nilai dari 6!/4! adalah ...",["30","15","12","6"],"6!/4! = (6×5×4!)/4! = 6×5 = 30."],
+[1,0,"Kombinasi adalah cara memilih objek ...",["tanpa memperhatikan urutan","dengan memperhatikan urutan","selalu dengan pengulangan","hanya satu objek"],"Pada kombinasi urutan tidak penting: memilih {A,B} sama dengan memilih {B,A}."],
+[1,0,"Nilai dari 0! menurut definisi adalah ...",["1","0","tidak terdefinisi","10"],"Secara definisi 0! = 1, agar rumus kombinasi tetap berlaku, misalnya C(n,n) = n!/(n!·0!) = 1."],
+[1,0,"Nilai dari C(5,2) adalah ...",["10","20","5","15"],"C(5,2) = 5!/(2!·3!) = (5×4)/(2×1) = 10."],
+[2,0,"Nilai dari C(6,3) adalah ...",["20","120","18","30"],"C(6,3) = 6!/(3!·3!) = (6×5×4)/(3×2×1) = 20."],
+[2,0,"Nilai dari C(8,2) adalah ...",["28","56","16","36"],"C(8,2) = (8×7)/(2×1) = 28."],
+[2,0,"Nilai dari C(7,7) adalah ...",["1","7","0","49"],"C(n,n) = n!/(n!·0!) = 1. Hanya ada satu cara memilih semua objek."],
+[2,0,"Nilai dari C(10,8) sama dengan ...",["45","80","90","10"],"C(10,8) = C(10,2) = (10×9)/2 = 45, memakai sifat C(n,r) = C(n,n−r)."],
+[2,1,"Dari 7 siswa akan dipilih 3 siswa untuk mewakili sekolah dalam lomba. Banyak cara memilihnya ada ...",["35","210","21","42"],"Urutan tidak penting, jadi kombinasi: C(7,3) = (7×6×5)/(3×2×1) = 35."],
+[2,0,"Jika C(n,2) = 21, maka n = ...",["7","6","8","9"],"n(n−1)/2 = 21 → n(n−1) = 42 → n = 7 (karena 7×6 = 42)."],
+[3,0,"Manakah yang merupakan masalah KOMBINASI?",["Memilih 3 wakil kelas tanpa jabatan dari 6 siswa","Memilih ketua, sekretaris, bendahara dari 6 siswa","Menyusun kode PIN 4 angka berbeda","Menentukan juara 1, 2, dan 3 lomba"],"Memilih wakil tanpa jabatan: urutan tidak penting → kombinasi. Pilihan lain memperhatikan urutan/jabatan → permutasi."],
+[3,0,"Selisih nilai P(5,2) dan C(5,2) adalah ...",["10","20","5","30"],"P(5,2) = 5×4 = 20 dan C(5,2) = 20/2! = 10. Selisihnya 20 − 10 = 10."],
+[3,0,"Hubungan permutasi dan kombinasi yang benar adalah ...",["C(n,r) = P(n,r) / r!","C(n,r) = P(n,r) × r!","C(n,r) = P(n,r) / n!","C(n,r) = P(n,r) − r!"],"Setiap pilihan r objek dapat diurutkan dalam r! cara, sehingga P(n,r) = C(n,r)·r! atau C(n,r) = P(n,r)/r!."],
+[3,1,"Dari 5 calon akan dipilih ketua, wakil ketua, dan sekretaris. Banyak susunan pengurus yang mungkin ada ...",["60","10","15","120"],"Jabatan berbeda berarti urutan penting → permutasi: P(5,3) = 5×4×3 = 60 (bukan C(5,3) = 10)."],
+[4,1,"Sebuah pizza diberi 3 topping dari 8 pilihan topping berbeda. Banyak pilihan kombinasi topping ada ...",["56","336","24","48"],"Topping tidak diurutkan → C(8,3) = (8×7×6)/(3×2×1) = 56."],
+[4,1,"Sepuluh orang saling berjabat tangan, setiap pasangan tepat satu kali. Banyak jabat tangan seluruhnya ...",["45","90","100","55"],"Satu jabat tangan = satu pasangan dua orang: C(10,2) = (10×9)/2 = 45."],
+[4,1,"Dari 5 siswa putra dan 4 siswa putri dipilih 2 putra dan 2 putri untuk tim cerdas cermat. Banyak cara memilih ...",["60","36","126","20"],"C(5,2) × C(4,2) = 10 × 6 = 60 (aturan perkalian)."],
+[4,1,"Enam tim sepak bola bertanding setengah kompetisi (setiap tim bertemu tim lain tepat satu kali). Banyak pertandingan ...",["15","30","36","12"],"Satu pertandingan = pasangan dua tim: C(6,2) = (6×5)/2 = 15."],
+[5,1,"Dari 4 pria dan 5 wanita dipilih tim beranggota 4 orang dengan minimal 2 wanita. Banyak cara memilih ...",["105","126","100","81"],"Total C(9,4) = 126. Kurangi kasus 0 wanita C(4,4) = 1 dan 1 wanita C(5,1)·C(4,3) = 5×4 = 20. Hasil: 126 − 21 = 105."],
+[5,1,"Dari 8 titik pada bidang, tidak ada tiga titik yang segaris. Banyak segitiga yang dapat dibentuk ...",["56","24","336","28"],"Segitiga ditentukan oleh 3 titik tanpa urutan: C(8,3) = 56."],
+[5,0,"Jika C(n,3) = C(n,5), maka n = ...",["8","7","9","10"],"Dari C(n,r) = C(n,n−r): 3 + 5 = n, sehingga n = 8."],
+[5,1,"Dari 10 siswa dipilih 4 orang, dengan 2 siswa tertentu pasti ikut terpilih. Banyak cara memilihnya ...",["28","45","70","210"],"Dua siswa sudah pasti, tinggal memilih 2 dari 8 siswa lainnya: C(8,2) = 28."],
+[5,1,"Pada sebuah lingkaran terdapat 12 titik berbeda. Banyak tali busur yang dapat dibuat ...",["66","132","144","24"],"Tali busur ditentukan oleh 2 titik: C(12,2) = (12×11)/2 = 66."],
+[5,0,"Jika C(n+1,2) = 15, maka n = ...",["5","4","6","7"],"(n+1)n/2 = 15 → n(n+1) = 30 → n = 5 (karena 5×6 = 30)."]];
+const nextQ=(k,t)=>{if(!qs[k]||!qs[k].length)qs[k]=shuf(bank.filter(q=>t.includes(q[0])));return qs[k].pop()};
+// ---------- UI ----------
+const M=$('M');
+const modal=(h,full)=>{M.className=full?'full':'';M.innerHTML='<div class=card>'+h+'</div>';M.style.display='flex'};
+const closeM=()=>{M.style.display='none'};
+const back='<button class="b o" onclick=home()>⬅ Kembali ke Menu</button>';
+function stop(){if(G){game.scene.stop('Play');G=null}Q=null;$('hud').style.display='none';$('ctl').classList.remove('on');$('toast').style.display='none'}
+function home(){stop();modal(`<h1 class=px style="font-size:clamp(16px,4.5vw,26px)">MARIO MATH ADVENTURE</h1><p class=px style="font-size:10px;color:#8ef;text-shadow:none">KINGDOM OF COMBINATIONS</p><p>Petualangan platformer Matematika Wajib kelas XI: <b>Kombinasi</b></p><p>⭐ Lv.${lvl()} · XP ${S.xp} · 🪙 ${S.coin} · 🏆 ${S.score}</p><button class=b onclick="play(${Math.min(5,S.u)})">▶ ${S.xp||S.u>1?'Lanjutkan Petualangan':'Mulai Petualangan'}</button><button class="b u" onclick=levels()>🗺 Pilih Level</button><button class="b o" onclick=materi()>📘 Materi Kombinasi</button><button class="b o" onclick=howto()>❓ Cara Bermain</button><button class="b r" onclick=reset()>🔄 Reset Progres</button>`,1)}
+function levels(){modal('<h1 class=px style="font-size:16px">PILIH LEVEL</h1>'+LV.map((l,i)=>{const n=i+1,lk=n>S.u;return `<button class="b ${lk?'':n==5?'r':'u'}" ${lk?'disabled':''} onclick=play(${n})>${lk?'🔒':S.done[n]?'✅':'▶'} Level ${n}: ${l[0]}<br><small>${l[1]}</small></button>`}).join('')+back,1)}
+function materi(){modal(`<h1 class=px style="font-size:16px">MATERI KOMBINASI</h1>
+<details open><summary>1. Pengertian Kombinasi</summary>Kombinasi adalah cara memilih r objek dari n objek berbeda <b>tanpa memperhatikan urutan</b>. Memilih {A,B} sama dengan memilih {B,A}.</details>
+<details><summary>2. Faktorial</summary>n! = n × (n−1) × (n−2) × … × 2 × 1<br>Contoh: 4! = 24, 5! = 120. Definisi: 0! = 1 dan 1! = 1.<br>Contoh: 6!/4! = 6×5 = 30.</details>
+<details><summary>3. Rumus Kombinasi</summary><b>C(n,r) = n! / (r!·(n−r)!)</b>, dengan 0 ≤ r ≤ n.<br>Sifat: C(n,0) = C(n,n) = 1; C(n,1) = n; C(n,r) = C(n,n−r).<br>Contoh: C(5,2) = 5!/(2!·3!) = 10.</details>
+<details><summary>4. Permutasi vs Kombinasi</summary>Permutasi: urutan penting, P(n,r) = n!/(n−r)!.<br>Kombinasi: urutan tidak penting, C(n,r) = P(n,r)/r!.<br>Contoh dari 5 huruf A–E: memilih 2 huruf → C(5,2) = 10; menyusun 2 huruf → P(5,2) = 20.<br><i>Tips: jabatan, peringkat, kode → permutasi. Tim, panitia, kelompok → kombinasi.</i></details>
+<details><summary>5. Menghitung Banyak Kombinasi</summary>(1) Tentukan n dan r. (2) Cek apakah urutan penting. (3) Hitung C(n,r), coret faktorial yang sama.<br>Contoh: C(7,3) = (7×6×5)/(3×2×1) = 35.<br>Trik: C(10,8) = C(10,2) = 45 (pakai r yang lebih kecil).</details>
+<details><summary>6. Penerapan Sehari-hari</summary>• Memilih topping pizza, menu, atau anggota tim.<br>• Jabat tangan n orang: C(n,2). Pertandingan n tim (satu putaran): C(n,2).<br>• Segitiga dari n titik: C(n,3). Tali busur dari n titik: C(n,2).<br>• Memilih dari dua kelompok: C(a,x) × C(b,y) (aturan perkalian).</details>`+back,1)}
+function howto(){modal(`<h1 class=px style="font-size:16px">CARA BERMAIN</h1><div style="text-align:left;line-height:1.6">🎮 <b>Keyboard:</b> ← → atau A D untuk jalan, <b>Spasi</b>/↑/W lompat, <b>Shift</b> lari, Esc jeda, angka 1–4 pilih jawaban.<br>📱 <b>HP:</b> geser joystick (dorong ke tepi = lari), tombol LOMPAT di kanan.<br>❓ Lompat dari bawah blok <b>?</b> untuk memunculkan soal. Jawab <b>semua 3 blok</b> agar bendera 🚩 terbuka.<br>✅ Benar: +5 🪙, +20 XP, +100 skor. ❌ Salah: tampil pembahasan, blok bisa dicoba lagi.<br>👾 Injak slime untuk mengalahkannya. Hindari duri dan jurang!<br>❤ +1 nyawa, ⚡ turbo 8 detik.<br>👑 Level 5: kalahkan Raja Faktorial dengan 4 jawaban benar. Jawaban salah = −1 nyawa.<br>💾 Progres tersimpan otomatis di perangkat ini.</div>`+back,1)}
+function reset(){if(confirm('Hapus semua progres permainan?')){S=DEF();save();home()}}
+function play(L){closeM();qs={};Q=null;if(G){game.scene.stop('Play');G=null}$('hud').style.display='flex';$('ctl').classList.add('on');game.scene.start('Play',{L})}
+function snd(){S.mute^=1;save();G&&G.hud()}
+function showQ(q,boss,cb,nx){Q={o:shuf(q[3].map((t,i)=>({t,ok:!i}))),q,cb,nx,d:0};
+modal(`<div style="font-size:13px;color:#ffd54f;font-weight:700">${q[1]?'📖 Soal Cerita':'📝 Pilihan Ganda'}${boss?' · 👑 Raja Faktorial '+'❤'.repeat(boss):''}</div><p class=q>${q[2]}</p>`+Q.o.map((x,i)=>`<button class="b opt" onclick=pick(${i})>${'ABCD'[i]}. ${x.t}</button>`).join('')+'<div id=fb></div>')}
+function pick(i){if(!Q||Q.d)return;Q.d=1;const ok=Q.o[i].ok;M.querySelectorAll('.opt').forEach((b,j)=>{b.disabled=1;if(Q.o[j].ok)b.classList.add('ok');else if(j==i)b.classList.add('bad')});
+const x=Q.cb(ok)||'';beep(ok?990:150,.2);
+$('fb').innerHTML=(ok?'✅ <b>Benar!</b>'+x:'❌ <b>Belum tepat.</b>'+x+'<br>📘 <b>Pembahasan:</b> '+Q.q[4]+'<br>Jawaban benar: <b>'+Q.o.find(o=>o.ok).t+'</b>')+'<button class="b o" onclick=nx()>Lanjut ▶</button>'}
+function nx(){const n=Q.nx;closeM();n()}
+function gain(){const a=lvl();S.coin+=5;S.xp+=20;S.score+=100;save();G.hud();return ' +5 🪙 +20 XP'+(lvl()>a?' 🎉 Naik ke Level '+lvl()+'!':'')}
+function beep(f,d=.1,ty='square'){if(S.mute||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;g.gain.value=.04;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+const unlock=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}};
+addEventListener('pointerdown',unlock);
+addEventListener('keydown',e=>{unlock();K[e.code]=1;if(G&&/^(Space|Arrow)/.test(e.code))e.preventDefault();
+if(Q&&!Q.d&&M.querySelector('.opt')&&/^Digit[1-4]$/.test(e.code))pick(+e.code.slice(5)-1);if(e.code=='Escape'&&G)G.pause()});
+addEventListener('keyup',e=>K[e.code]=0);
+const joy=$('joy'),kn=$('knob'),jb=$('jb');
+function jm(e){const r=joy.getBoundingClientRect(),dx=Math.max(-1,Math.min(1,(e.clientX-r.left-r.width/2)/(r.width/2)));T.l=dx<-.25;T.r=dx>.25;T.run=Math.abs(dx)>.85;kn.style.transform=`translateX(${dx*35}px)`}
+joy.onpointerdown=e=>{joy.setPointerCapture(e.pointerId);jm(e)};joy.onpointermove=e=>{if(joy.hasPointerCapture(e.pointerId))jm(e)};
+joy.onpointerup=joy.onpointercancel=()=>{T.l=T.r=T.run=0;kn.style.transform=''};
+jb.onpointerdown=e=>{jb.setPointerCapture(e.pointerId);T.j=1};jb.onpointerup=jb.onpointercancel=()=>T.j=0;
+document.oncontextmenu=e=>e.preventDefault();
+// ---------- Pixel art ----------
+const PAL={k:'#222',r:'#e53935',b:'#1e88e5',s:'#ffcc99',y:'#ffd54f',w:'#fff',g:'#43a047',G:'#2e7d32',d:'#8d5a2b',D:'#5d3a1a',o:'#fb8c00',p:'#8e24aa',e:'#9e9e9e',E:'#616161',m:'#f48fb1'};
+function px(s,n,r,sc){r=r.split('|');const t=s.textures.createCanvas(n,r[0].length*sc,r.length*sc),c=t.context;r.forEach((row,y)=>[...row].forEach((ch,x)=>{if(PAL[ch]){c.fillStyle=PAL[ch];c.fillRect(x*sc,y*sc,sc,sc)}}));t.refresh()}
+function mk(s){if(s.textures.exists('p0'))return;
+const top='..rrrr..|.rrrrrr.|.ssssss.|.skssks.|.ssssss.|.bbbbbb.|sbbbbbbs|.bbbbbb.|';
+const A={p0:[top+'.DD..DD.|DD....DD',3],p1:[top+'..DDDD..|..DDDD..',3],
+grass:['gggggggg|gGggGggG|dgdddgdd|dddDdddd|dddddddd|ddDddddd|dddddddd|dDdddDdd',4],
+dirt:['dddddddd|dDdddddd|dddddDdd|dddDdddd|dddddddd|ddDddddd|dddddddD|dddddddd',4],
+br:['DDDDDDDD|dddDdddd|dddDdddd|DDDDDDDD|dDdddddd|dDdddddd|DDDDDDDD|dddddddd',4],
+qb:['oooooooo|oyykkyyo|oykyykyo|oyyyykyo|oyyykyyo|oyyyyyyo|oyyykyyo|oooooooo',4],
+qbu:['EEEEEEEE|EeeeeeeE|EeeeeeeE|EeeeeeeE|EeeeeeeE|EeeeeeeE|EeeeeeeE|EEEEEEEE',4],
+sk:['........|........|..e...e.|..e...e.|.eee.eee|.eee.eee|eeeeeeee|eeeeeeee',4],
+co:['..oooo..|.oyyyyo.|oyywyyyo|oyyyyyyo|oyyyyyyo|oyyyyyyo|.oyyyyo.|..oooo..',3],
+ht:['.rr..rr.|rrrrrrrr|rwrrrrrr|rrrrrrrr|.rrrrrr.|..rrrr..|...rr...|........',3],
+bt:['....yy..|...yy...|..yy....|.yyyyyy.|...yy...|..yy....|.yy.....|yy......',3],
+fl:['.e......|.err....|.errrr..|.errrrr.|.errrr..|.err....|.e......|.e......|'+'.e......|'.repeat(7)+'.e......',4],
+sl:['........|..pppp..|.pppppp.|.pwkpwkp|pppppppp|pppppppp|.pppppp.|..m..m..',4],
+boss:['y.y.yy.y|.yyyyyy.|.rrrrrr.|rwkrrwkr|rrrrrrrr|rrwwwwrr|.rrrrrr.|.rr..rr.',10],
+cl:['..wwww..|.wwwwwww|wwwwwwww|.wwwwww.',8]};
+for(const k in A)px(s,k,A[k][0],A[k][1]);
+for(let t=0;t<3;t++){const g=s.add.graphics(),rep=f=>[-400,0,400].forEach(f);
+if(t==0)rep(o=>{g.fillStyle(0x8bd96a).fillCircle(80+o,520,170);g.fillStyle(0x62bd4c).fillCircle(290+o,530,150)});
+if(t==1)rep(o=>{for(let x=20;x<400;x+=70){g.fillStyle(0x6d4c41).fillRect(x+o+10,360,12,90);g.fillStyle(0x1b5e20).fillTriangle(x+o-10,380,x+o+16,250,x+o+42,380);g.fillStyle(0x2e7d32).fillTriangle(x+o-4,330,x+o+16,230,x+o+36,330)}});
+if(t==2)rep(o=>{[[30,70,220],[150,60,170],[270,80,260]].forEach(([x,w,h])=>{g.fillStyle(0x2a1d52).fillRect(x+o,450-h,w,h);for(let i=0;i<w;i+=20)g.fillRect(x+o+i,450-h-12,12,12);g.fillStyle(0xffd54f).fillRect(x+o+w/2-5,450-h+30,10,16)})});
+g.generateTexture('bg'+t,400,450);g.destroy()}}
+// ---------- Scene ----------
+class Play extends Phaser.Scene{
+constructor(){super('Play')}
+init(d){this.L=d.L;this.lives=3;this.done=0;this.paused=false;this.over=false;this.inv=0;this.boost=0;this.kb=0;this.at=0;this.cool=0;this.jh=0;this.fight=0}
+hud(){$('hud').innerHTML=`<b>❤ ${this.lives}</b><b>🪙 ${S.coin}</b><b>⭐ Lv.${lvl()}<i class=xb><u style="width:${S.xp%100}%"></u></i></b><b>🏆 ${S.score}</b><b>❓ ${this.done}/3</b>${this.boost>0?'<b>⚡</b>':''}<span style="margin-left:auto;display:flex;gap:6px"><button class=hb onclick=snd()>${S.mute?'🔇':'🔊'}</button><button class=hb onclick=G.pause()>⏸</button></span>`}
+toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(this.tt);this.tt=setTimeout(()=>e.style.display='none',1700)}
+coin(x,y){this.coins.create(x,y,'co')}
+freeze(){this.paused=true;this.physics.pause()}
+thaw(){this.paused=false;this.physics.resume();this.cool=Date.now()+700}
+create(){G=this;mk(this);
+const L=this.L,ti=LV[L-1][2],th=TH[ti],rnd=rng(L*977+13),W=60+8*L,ww=W*TS,g=this.g=Array(W).fill(1),cam=this.cameras.main;
+cam.setBackgroundColor(th.sky).setBounds(0,0,ww,450);this.physics.world.setBounds(0,0,ww,700);
+this.bg=this.add.tileSprite(0,0,800,450,'bg'+ti).setOrigin(0).setScrollFactor(0);
+if(ti<2)for(let i=0;i<W/6;i++)this.add.image(rnd()*ww,20+rnd()*100,'cl').setScrollFactor(.5);
+const mkg=o=>this.physics.add.group(Object.assign({allowGravity:false},o||{}));
+this.solid=this.physics.add.staticGroup();this.plat=this.physics.add.staticGroup();this.qb=this.physics.add.staticGroup();
+this.coins=mkg();this.spk=mkg({immovable:true});this.pw=mkg();this.en=this.physics.add.group();
+const qx=[.22,.48,.74].map(f=>Math.floor(W*f)),safe=x=>qx.every(q=>Math.abs(x-q)>5),gl=[],sp=new Set();let last=-9;
+for(let x=9;x<W-10;x++)if(safe(x)&&x-last>7&&rnd()<.15+L*.02){const w=2+(rnd()*(L>2?3:2)|0);for(let i=0;i<w;i++)g[x+i]=0;gl.push([x,w]);last=x+w;x+=w}
+for(let x=0;x<W;x++)if(g[x]){this.add.image(x*TS+16,GY*TS+16,'grass').setTint(th.g);for(let r=1;r<3;r++)this.add.image(x*TS+16,(GY+r)*TS+16,'dirt').setTint(th.g)}
+for(let x=0;x<W;){if(!g[x]){x++;continue}const a=x;while(g[x])x++;const w=(x-a)*TS;this.solid.create(a*TS+w/2,GY*TS+32,'dirt').setVisible(false).setDisplaySize(w,64).refreshBody()}
+const pl=[];
+for(let x=13;x<W-12;x+=9+(rnd()*6|0)){const n=3+(rnd()*2|0);if(!safe(x)||!safe(x+n)||!g[x]||!g[x+n])continue;pl.push(x+1);
+for(let i=0;i<n;i++){const p=this.plat.create((x+i)*TS+16,9*TS+16,'br').setTint(th.g),c=p.body.checkCollision;c.down=c.left=c.right=false;this.coin((x+i)*TS+16,8*TS+16)}}
+qx.forEach(q=>this.qb.create(q*TS+16,9*TS+16,'qb'));
+if(L>1)for(let x=14;x<W-12;x+=10+(rnd()*6|0)){let ok=safe(x)&&safe(x+1);for(let i=-2;i<4;i++)ok=ok&&g[x+i];
+if(ok)[0,1].forEach(i=>{if(!i||rnd()<.6){const s=this.spk.create((x+i)*TS+16,GY*TS-16,'sk');s.body.setSize(24,14).setOffset(4,18);sp.add(x+i)}})}
+for(let x=16;x<W-12;x+=7+(rnd()*5|0)){let ok=safe(x)&&rnd()<.5+L*.08;for(let i=-3;i<4;i++)ok=ok&&g[x+i]&&!sp.has(x+i);
+if(ok){const e=this.en.create(x*TS+16,GY*TS-16,'sl');e.dir=rnd()<.5?-1:1;e.setVelocityX(50*e.dir);e.body.setSize(26,24).setOffset(3,8)}}
+gl.forEach(([x,w])=>{const cx=(x+w/2)*TS;[[-32,50],[0,84],[32,50]].forEach(([dx,dy])=>this.coin(cx+dx,GY*TS-dy))});
+for(let x=11;x<W-11;x+=5+(rnd()*5|0))if(g[x]&&g[x+1]&&g[x+2])for(let i=0;i<3;i++)if(!sp.has(x+i))this.coin((x+i)*TS+16,GY*TS-20);
+const pu=(i,k)=>{const x=pl[i];if(x!=null)this.pw.create(x*TS+16,7*TS+16,k).k=k};pu(1,'ht');pu(Math.max(2,pl.length-2),'bt');
+if(L<5)this.flag=this.physics.add.staticImage((W-4)*TS+16,GY*TS-32,'fl');else this.boss=this.physics.add.staticImage((W-5)*TS+16,GY*TS-40,'boss');
+const p=this.p=this.physics.add.sprite(2*TS,GY*TS-40,'p0').setDepth(5).setCollideWorldBounds(true);p.body.setSize(16,28).setOffset(4,2);this.safe={x:2*TS,y:GY*TS-40};
+cam.startFollow(p,true,.12,.12);
+const ph=this.physics.add;ph.collider(p,this.solid);ph.collider(p,this.plat);ph.collider(this.en,this.solid);
+ph.collider(p,this.qb,(a,b)=>{if(a.body.touching.up&&!b.used)this.ask(b)});
+ph.overlap(p,this.coins,(a,c)=>{c.destroy();S.coin++;S.score+=10;beep(880,.06);this.hud()});
+ph.overlap(p,this.pw,(a,c)=>{if(c.k=='ht')this.lives=Math.min(5,this.lives+1);else{this.boost=8000;p.setTint(0xfff176)}c.destroy();beep(660,.15);this.hud()});
+ph.overlap(p,this.spk,()=>this.hit());
+ph.overlap(p,this.en,(a,e)=>{if(a.body.velocity.y>0&&a.body.bottom<e.body.center.y+4){e.body.enable=false;this.tweens.add({targets:e,scaleY:.2,alpha:0,duration:150,onComplete:()=>e.destroy()});a.setVelocityY(-340);S.score+=50;beep(200,.08);this.hud()}else this.hit(e)});
+if(this.flag)ph.overlap(p,this.flag,()=>this.done<3?this.toast('Jawab dulu 3 blok ❓ ('+this.done+'/3)'):this.win());
+if(this.boss)ph.overlap(p,this.boss,()=>this.startBoss());
+this.tweens.add({targets:this.coins.getChildren(),scaleX:.3,yoyo:true,repeat:-1,duration:450});
+this.hud();this.toast('Level '+L+': '+LV[L-1][0])}
+ask(b){if(this.paused||b.used||Date.now()<this.cool)return;this.freeze();this.tweens.add({targets:b,y:b.y-8,yoyo:true,duration:80});
+showQ(nextQ('n',this.L==5?[3,4]:[this.L]),0,ok=>{if(ok){b.used=1;b.setTexture('qbu');this.done++;return gain()}},()=>this.thaw())}
+hit(e){if(this.inv>0||this.over)return;this.lives--;this.hud();beep(110,.25,'sawtooth');if(this.lives<=0)return this.gameOver();
+this.inv=1500;this.kb=250;this.p.setVelocity((e&&this.p.x<e.x?-1:1)*200,-300)}
+fall(){this.lives--;this.hud();beep(110,.3,'sawtooth');if(this.lives<=0)return this.gameOver();this.inv=1500;this.p.setPosition(this.safe.x,this.safe.y-8).setVelocity(0,0)}
+startBoss(){if(this.fight)return;if(this.done<3)return this.toast('Jawab dulu 3 blok ❓ ('+this.done+'/3)');this.fight=1;this.freeze();this.hp=4;this.bossQ()}
+bossQ(){showQ(nextQ('b',[5]),this.hp,ok=>{if(ok){this.hp--;S.score+=150;this.tweens.add({targets:this.boss,alpha:.3,yoyo:true,duration:90,repeat:3});return gain()+' · Serangan mengenai Raja Faktorial! 💥'}
+this.lives--;this.hud();return ' (−1 ❤)'},()=>{if(this.lives<=0)return this.gameOver();if(this.hp<=0)return this.victory();this.bossQ()})}
+win(){if(this.over)return;this.over=true;this.physics.pause();const L=this.L;S.done[L]=1;S.u=Math.max(S.u,Math.min(5,L+1));S.score+=200+this.lives*50;save();this.hud();
+modal(`<h1 class=px style="font-size:18px">LEVEL ${L} SELESAI!</h1><p style="font-size:26px">${'⭐'.repeat(Math.min(3,this.lives))}</p><p>🪙 ${S.coin} · XP ${S.xp} (Lv.${lvl()}) · 🏆 ${S.score}</p><button class=b onclick=play(${L+1})>Level Berikutnya ▶</button><button class="b o" onclick=play(${L})>🔁 Ulangi Level</button><button class="b u" onclick=home()>🏠 Menu</button>`)}
+victory(){this.over=true;S.done[5]=1;S.score+=1000;save();this.hud();
+modal(`<h1 class=px style="font-size:17px">🎉 KERAJAAN TERSELAMATKAN!</h1><p>Raja Faktorial kalah oleh kekuatan Kombinasi! Kamu menamatkan semua level.</p><p>🪙 ${S.coin} · XP ${S.xp} (Lv.${lvl()}) · 🏆 ${S.score}</p><button class=b onclick=play(5)>🔁 Main Lagi</button><button class="b u" onclick=home()>🏠 Menu</button>`,1)}
+gameOver(){if(this.over)return;this.over=true;this.physics.pause();save();
+modal(`<h1 class=px style="font-size:17px">NYAWA HABIS 💔</h1><p>Jangan menyerah! Pelajari lagi pembahasan di menu Materi, lalu coba lagi.</p><button class=b onclick=play(${this.L})>🔁 Ulangi Level</button><button class="b o" onclick=materi()>📘 Buka Materi</button><button class="b u" onclick=home()>🏠 Menu</button>`)}
+pause(){if(this.over||this.paused)return;this.freeze();modal(`<h1 class=px style="font-size:18px">JEDA</h1><button class=b onclick=G.resume()>▶ Lanjut</button><button class="b o" onclick=play(G.L)>🔁 Ulangi Level</button><button class="b u" onclick=home()>🏠 Menu</button>`)}
+resume(){closeM();this.thaw()}
+update(t,dt){if(this.paused||this.over)return;
+const p=this.p,b=p.body,on=b.blocked.down||b.touching.down,l=T.l||K.ArrowLeft||K.KeyA,r=T.r||K.ArrowRight||K.KeyD,j=T.j||K.Space||K.ArrowUp||K.KeyW,run=T.run||K.ShiftLeft||K.ShiftRight,bo=this.boost>0,d=(r?1:0)-(l?1:0);
+this.kb-=dt;if(this.kb<=0)p.setVelocityX(d*(run?235:170)*(bo?1.3:1));
+if(d)p.setFlipX(d<0);
+if(j){if(on&&!this.jh){p.setVelocityY(-560*(bo?1.12:1));this.jh=1;beep(380,.08)}}else{this.jh=0;if(b.velocity.y<-220)p.setVelocityY(-220)}
+if(!on)p.setTexture('p1');else if(d){this.at+=dt;p.setTexture((this.at/120|0)%2?'p1':'p0')}else p.setTexture('p0');
+if(bo){this.boost-=dt;if(this.boost<=0){p.clearTint();this.hud()}}
+if(this.inv>0){this.inv-=dt;p.setAlpha((t/90|0)%2?.35:1)}else p.setAlpha(1);
+if(on){const x=p.x/TS|0;if(this.g[x-1]&&this.g[x]&&this.g[x+1])this.safe={x:p.x,y:p.y}}
+if(p.y>490)this.fall();
+this.en.getChildren().forEach(e=>{if(!e.body||!e.body.enable)return;if(e.body.blocked.left||e.body.blocked.right||!this.g[(e.x+e.dir*22)/TS|0])e.dir*=-1;e.setVelocityX(50*e.dir);e.setFlipX(e.dir>0)});
+this.bg.tilePositionX=this.cameras.main.scrollX*.3}}
+const game=new Phaser.Game({type:Phaser.AUTO,parent:'game',width:800,height:450,pixelArt:true,backgroundColor:'#12082b',physics:{default:'arcade',arcade:{gravity:{y:1200}}},scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:[]});
+game.scene.add('Play',Play);home();
+</script></body></html>
